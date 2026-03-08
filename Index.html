@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TikTok Clone Demo</title>
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: #000;
+            color: white;
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+            height: 100vh;
+        }
+
+        /* Hide scrollbar for cleaner look (optional) */
+        body::-webkit-scrollbar {
+            display: none;
+        }
+
+        .feed {
+            scroll-snap-type: y mandatory;
+            height: 100vh;
+            overflow-y: scroll;
+        }
+
+        .video-container {
+            position: relative;
+            height: 100vh;
+            width: 100%;
+            scroll-snap-align: start;
+            background: #111;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none; /* Allows play/pause via container click */
+        }
+
+        .video-info {
+            position: absolute;
+            bottom: 20px;
+            left: 10px;
+            right: 60px;
+            z-index: 10;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #ff0050;
+            margin-right: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 20px;
+            color: white;
+        }
+
+        .username {
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .follow-btn {
+            background: #ff0050;
+            border: none;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .caption {
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .music {
+            display: flex;
+            align-items: center;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+
+        .music i {
+            margin-right: 5px;
+        }
+
+        .action-bar {
+            position: absolute;
+            bottom: 20px;
+            right: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .action-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .action-item i {
+            font-size: 28px;
+            margin-bottom: 4px;
+            color: white;
+            text-shadow: 1px 1px 2px black;
+            cursor: pointer;
+        }
+
+        .action-item span {
+            font-size: 12px;
+            color: white;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        /* Play/pause overlay */
+        .play-pause-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.5);
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .play-pause-overlay i {
+            font-size: 30px;
+            color: white;
+        }
+
+        .video-container:active .play-pause-overlay {
+            opacity: 1;
+        }
+
+        /* Simple bottom navigation */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            border-top: 1px solid #333;
+        }
+
+        .nav-item {
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+
+        .nav-item.active {
+            opacity: 1;
+            color: #ff0050;
+        }
+
+        /* Add comment input */
+        .comment-input {
+            position: absolute;
+            bottom: 80px;
+            left: 10px;
+            right: 70px;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            border-radius: 30px;
+            padding: 10px 15px;
+            color: white;
+            backdrop-filter: blur(5px);
+            font-size: 14px;
+        }
+
+        .comment-input::placeholder {
+            color: rgba(255,255,255,0.7);
+        }
+
+        .comment-input:focus {
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="feed" id="feed">
+        <!-- Video items will be generated by JavaScript -->
+    </div>
+
+    <!-- Bottom navigation -->
+    <div class="bottom-nav">
+        <i class="fas fa-home nav-item active"></i>
+        <i class="fas fa-search nav-item"></i>
+        <i class="fas fa-plus-square nav-item"></i>
+        <i class="fas fa-heart nav-item"></i>
+        <i class="fas fa-user nav-item"></i>
+    </div>
+
+    <script>
+        // Mock data for videos
+        const videosData = [
+            {
+                id: 1,
+                videoUrl: "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+                poster: "https://via.placeholder.com/600x800/1a1a1a/ffffff?text=Video+1",
+                username: "user123",
+                avatar: "U1",
+                caption: "Big Buck Bunny 🐰 #funny #bunny",
+                music: "original sound - user123",
+                likes: 15200,
+                comments: 342,
+                shares: 120
+            },
+            {
+                id: 2,
+                videoUrl: "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+                poster: "https://via.placeholder.com/600x800/2a2a2a/ffffff?text=Video+2",
+                username: "elephant_lover",
+                avatar: "EL",
+                caption: "Elephant's Dream 🐘 #nature",
+                music: "ambient sounds",
+                likes: 23400,
+                comments: 561,
+                shares: 342
+            },
+            {
+                id: 3,
+                videoUrl: "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+                poster: "https://via.placeholder.com/600x800/3a3a3a/ffffff?text=Video+3",
+                username: "firefighter",
+                avatar: "FF",
+                caption: "Firefighting heroes 🔥",
+                music: "epic music",
+                likes: 8900,
+                comments: 120,
+                shares: 45
+            },
+            {
+                id: 4,
+                videoUrl: "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+                poster: "https://via.placeholder.com/600x800/4a4a4a/ffffff?text=Video+4",
+                username: "adventures",
+                avatar: "AD",
+                caption: "Escape to the mountains 🏔️",
+                music: "chill vibes",
+                likes: 17600,
+                comments: 432,
+                shares: 210
+            }
+        ];
+
+        // Helper to format numbers (e.g., 15.2K)
+        function formatNumber(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+            return num;
+        }
+
+        // Build the feed
+        const feed = document.getElementById('feed');
+        videosData.forEach((video, index) => {
+            const videoDiv = document.createElement('div');
+            videoDiv.className = 'video-container';
+            videoDiv.dataset.id = video.id;
+
+            videoDiv.innerHTML = `
+                <video src="${video.videoUrl}" poster="${video.poster}" loop playsinline></video>
+                <div class="play-pause-overlay" id="overlay-${video.id}">
+                    <i class="fas fa-play"></i>
+                </div>
+                <div class="video-info">
+                    <div class="user-info">
+                        <div class="avatar">${video.avatar}</div>
+                        <span class="username">@${video.username}</span>
+                        <button class="follow-btn">Follow</button>
+                    </div>
+                    <div class="caption">${video.caption}</div>
+                    <div class="music">
+                        <i class="fas fa-music"></i> ${video.music}
+                    </div>
+                </div>
+                <div class="action-bar">
+                    <div class="action-item like-item" data-video-id="${video.id}">
+                        <i class="far fa-heart like-icon"></i>
+                        <span class="like-count">${formatNumber(video.likes)}</span>
+                    </div>
+                    <div class="action-item">
+                        <i class="far fa-comment"></i>
+                        <span>${formatNumber(video.comments)}</span>
+                    </div>
+                    <div class="action-item">
+                        <i class="far fa-bookmark"></i>
+                        <span>${formatNumber(video.shares)}</span>
+                    </div>
+                    <div class="action-item">
+                        <i class="fas fa-share"></i>
+                        <span></span>
+                    </div>
+                </div>
+                <input type="text" class="comment-input" placeholder="Add comment...">
+            `;
+
+            feed.appendChild(videoDiv);
+        });
+
+        // Intersection Observer for autoplay
+        const videos = document.querySelectorAll('video');
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                const video = entry.target;
+                if (entry.isIntersecting) {
+                    video.play().catch(e => console.log('Autoplay prevented:', e));
+                    // Optionally pause other videos (though we only play intersecting)
+                } else {
+                    video.pause();
+                }
+            });
+        }, { threshold: 0.7 }); // Play when 70% visible
+
+        videos.forEach(video => observer.observe(video));
+
+        // Like button functionality
+        document.querySelectorAll('.like-item').forEach(item => {
+            item.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const icon = this.querySelector('.like-icon');
+                const countSpan = this.querySelector('.like-count');
+                let count = parseInt(countSpan.innerText.replace('K', '').replace('M', ''));
+                // Rough conversion for demo
+                if (countSpan.innerText.includes('K')) count *= 1000;
+                else if (countSpan.innerText.includes('M')) count *= 1000000;
+
+                if (icon.classList.contains('far')) {
+                    icon.classList.remove('far');
+                    icon.classList.add('fas');
+                    icon.style.color = '#ff0050';
+                    count += 1;
+                } else {
+                    icon.classList.remove('fas');
+                    icon.classList.add('far');
+                    icon.style.color = 'white';
+                    count -= 1;
+                }
+                countSpan.innerText = formatNumber(count);
+            });
+        });
+
+        // Simple play/pause on tap
+        document.querySelectorAll('.video-container').forEach(container => {
+            const video = container.querySelector('video');
+            const overlay = container.querySelector('.play-pause-overlay i');
+
+            container.addEventListener('click', (e) => {
+                // Don't toggle if clicking on like, follow, or input
+                if (e.target.closest('.action-item') || e.target.closest('.follow-btn') || e.target.closest('.comment-input')) return;
+
+                if (video.paused) {
+                    video.play();
+                    overlay.className = 'fas fa-pause';
+                } else {
+                    video.pause();
+                    overlay.className = 'fas fa-play';
+                }
+
+                // Show overlay briefly
+                const overlayDiv = container.querySelector('.play-pause-overlay');
+                overlayDiv.style.opacity = '1';
+                setTimeout(() => {
+                    overlayDiv.style.opacity = '0';
+                }, 300);
+            });
+        });
+
+        // Comment input - just show alert for demo
+        document.querySelectorAll('.comment-input').forEach(input => {
+            input.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter' && input.value.trim()) {
+                    alert(`Comment posted: ${input.value}`);
+                    input.value = '';
+                }
+            });
+        });
+
+        // Follow button
+        document.querySelectorAll('.follow-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (btn.innerText === 'Follow') {
+                    btn.innerText = 'Following';
+                    btn.style.background = '#333';
+                } else {
+                    btn.innerText = 'Follow';
+                    btn.style.background = '#ff0050';
+                }
+            });
+        });
+
+        // Bottom nav - simple highlight
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                item.classList.add('active');
+                // Show a message for demo
+                alert('Navigation clicked: ' + item.className);
+            });
+        });
+    </script>
+</body>
+  </html>
